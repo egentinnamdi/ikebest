@@ -181,6 +181,26 @@
             {{ pendingEngineersCount }} Pending
           </span>
         </button>
+
+        <!-- Tab 5: Solar City Estate Plots (Super Admin Only) -->
+        <button
+          @click="activeTab = 'estate_plots'"
+          class="py-3 px-4 font-bold text-xs sm:text-sm flex items-center gap-2 border-b-2 transition-all whitespace-nowrap cursor-pointer"
+          :class="
+            activeTab === 'estate_plots'
+              ? 'border-[#FAC030] text-[#FAC030]'
+              : 'border-transparent text-gray-300 hover:text-white'
+          "
+        >
+          <span class="material-symbols-outlined text-lg">map</span>
+          <span>Solar City Plots</span>
+          <span
+            v-if="pendingEstateInquiriesCount > 0"
+            class="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-extrabold"
+          >
+            {{ pendingEstateInquiriesCount }} New
+          </span>
+        </button>
       </div>
     </header>
 
@@ -1562,6 +1582,11 @@
           </div>
         </div>
       </div>
+
+      <!-- TAB 5: SOLAR CITY ESTATE PLOTS CONTROL CENTER (MASTER ADMIN ONLY) -->
+      <div v-if="activeTab === 'estate_plots' && isMasterAdmin">
+        <AdminEstatePlotsManager />
+      </div>
     </div> <!-- End of Master Admin Workspace -->
   </main>
 
@@ -2568,6 +2593,8 @@
 import { ref, computed, reactive, onMounted } from "vue";
 import { useRouter } from "vue-router";
 import { supabase, adminLogout, getAuthSession } from "../services/supabase.js";
+import { estateStore } from "../services/estateStore.js";
+import AdminEstatePlotsManager from "../components/AdminEstatePlotsManager.vue";
 import {
   store,
   formatNaira,
@@ -2604,6 +2631,9 @@ const currentEngineerName = computed(() => authSession.value?.name || '');
 const currentEngineerPhoto = computed(() => authSession.value?.passportPhotoUrl || '');
 
 const activeTab = ref("customers");
+const pendingEstateInquiriesCount = computed(() =>
+  estateStore.interests.filter((i) => i.requestStatus === "pending").length
+);
 const quickSearchQuery = ref("");
 const customerFilterQuery = ref("");
 const filterSector = ref("all");

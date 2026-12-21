@@ -20,17 +20,85 @@
         <p class="text-white/80 text-lg mb-8 leading-relaxed">
           Modern housing solutions designed for comfort and built for the future in the heart of Delta State.
         </p>
-        <div class="flex gap-4 flex-wrap">
-          <a href="#services" class="bg-primary text-white px-8 py-3.5 rounded-xl font-semibold hover:bg-[#1E2545] transition-all">
-            Our Services
+        <div class="flex gap-3 flex-wrap">
+          <a href="#solar-city-map" class="bg-[#FAC030] text-[#161B30] px-7 py-3.5 rounded-xl font-extrabold hover:bg-yellow-300 transition-all shadow-lg inline-flex items-center gap-2">
+            <span class="material-symbols-outlined text-[20px]">map</span>
+            <span>Explore Solar City Plots</span>
           </a>
-          <a href="tel:+2348139522490" class="border-2 border-white/40 text-white px-8 py-3.5 rounded-xl font-semibold hover:bg-white/10 transition-all">
-            Speak to an Agent
-          </a>
+          <RouterLink
+            to="/client-portal"
+            class="border-2 border-white/40 text-white px-6 py-3.5 rounded-xl font-semibold hover:bg-white/10 transition-all inline-flex items-center gap-2"
+          >
+            <span class="material-symbols-outlined text-[19px]">dashboard</span>
+            <span>{{ clientSession ? 'My Buyer Portal' : 'Buyer Portal' }}</span>
+          </RouterLink>
         </div>
       </div>
     </div>
   </section>
+
+  <!-- SOLAR CITY ESTATE — HYBRID PLOT EXPLORER -->
+  <section id="solar-city-map" class="py-10 sm:py-14 bg-[#f4f6f8] border-b border-gray-200">
+    <div class="max-w-[1320px] mx-auto px-4 sm:px-6">
+      <!-- Minimalistic Single-Row Header -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h2 class="text-2xl sm:text-3xl font-extrabold text-[#161B30] tracking-tight" style="font-family: 'Montserrat', sans-serif;">
+          Solar City Estate
+        </h2>
+      
+        <!-- Compact Signed-In Buyer Pill -->
+        <RouterLink
+          v-if="clientSession"
+          to="/client-portal"
+          class="inline-flex items-center gap-2 pl-2 pr-3.5 py-1.5 rounded-full bg-white border border-gray-200 hover:border-[#161B30] text-xs font-bold text-[#161B30] shadow-xs transition-all"
+        >
+          <span class="w-6 h-6 rounded-full bg-[#161B30] text-[#FAC030] flex items-center justify-center text-[11px] font-extrabold">
+            {{ clientSession.fullName?.charAt(0)?.toUpperCase() || 'B' }}
+          </span>
+          <span>My Portal</span>
+          <span class="material-symbols-outlined text-[15px] text-gray-400">arrow_forward</span>
+        </RouterLink>
+      </div>
+
+      <!-- Toast confirmation when logged-in buyer adds a plot directly -->
+      <div
+        v-if="actionNotice"
+        class="mb-4 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold flex flex-wrap items-center justify-between gap-3"
+      >
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-emerald-600 text-base">check_circle</span>
+          <span>{{ actionNotice }}</span>
+        </div>
+        <RouterLink
+          :to="`/client-portal?plot=${encodeURIComponent(lastActionPlotId)}`"
+          class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-all"
+        >
+          View in Portal →
+        </RouterLink>
+      </div>
+
+      <SolarCityMap
+        mode="public"
+        :selected-plot-id="selectedPlotId"
+        @select-plot="handleSelectPlot"
+        @serious-action="handleSeriousAction"
+      />
+
+      <!-- Minimal Single-Line Survey Attribution -->
+      <p class="mt-3 text-[11px] text-gray-400 text-right">
+        7.029 Hectares (70,290.35 sq.m) · Survey Plan by Surv. Francis E. Ofie (MNIS)
+      </p>
+    </div>
+  </section>
+
+  <!-- GATED AUTH MODAL (Triggered on Reserve / Book Inspection / Save Plot) -->
+  <ClientAuthModal
+    :show="showAuthModal"
+    :plot="pendingPlot"
+    :action-type="pendingActionType"
+    @close="showAuthModal = false"
+    @authenticated="handleAuthSuccess"
+  />
 
   <!-- Real Estate Services -->
   <section id="services" class="py-20 bg-[#f4f6f8]">
@@ -142,10 +210,72 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { getPublishedFeedbacks, formatDate } from '../services/dataStore.js'
+import { getClientSession } from '../services/supabase.js'
+import { clientSubmitPlotInterest } from '../services/estateStore.js'
+import SolarCityMap from '../components/SolarCityMap.vue'
+import ClientAuthModal from '../components/ClientAuthModal.vue'
 
+const router = useRouter()
 const estateReviews = computed(() => getPublishedFeedbacks('estate'))
+
+const clientSession = ref(getClientSession())
+const selectedPlotId = ref('')
+const showAuthModal = ref(false)
+const pendingPlot = ref(null)
+const pendingActionType = ref('reservation')
+const actionNotice = ref('')
+const lastActionPlotId = ref('')
+
+function handleSelectPlot(plot) {
+  selectedPlotId.value = plot ? plot.id : ''
+}
+
+async function handleSeriousAction({ plot, actionType }) {
+  const session = getClientSession()
+  clientSession.value = session
+
+  // Gate serious actions behind Buyer Portal registration / login
+  if (!session) {
+    pendingPlot.value = plot
+    pendingActionType.value = actionType
+    showAuthModal.value = true
+    return
+  }
+
+  // Already signed in: log plot interest immediately and link straight to Customer Portal
+  const res = await clientSubmitPlotInterest({
+    client: session,
+    plotId: plot.id,
+    interestType: actionType
+  })
+
+  if (res.success) {
+    lastActionPlotId.value = plot.id
+    const verb =
+      actionType === 'inspection'
+        ? 'Site inspection request logged'
+        : actionType === 'watchlist'
+        ? 'Plot saved to your Buyer Portal'
+        : 'Reservation inquiry submitted'
+    actionNotice.value = `${verb} for ${plot.plotNumber}! Track live status & updates in your Buyer Portal.`
+    if (actionType === 'reservation' || actionType === 'inspection') {
+      router.push(`/client-portal?plot=${encodeURIComponent(plot.id)}`)
+    }
+  }
+}
+
+function handleAuthSuccess({ user, plot }) {
+  clientSession.value = user
+  showAuthModal.value = false
+  if (plot) {
+    router.push(`/client-portal?plot=${encodeURIComponent(plot.id)}`)
+  } else {
+    router.push('/client-portal')
+  }
+}
 
 const services = [
   { icon: 'home_work', title: 'Property Development', body: 'We build premium residential projects from ground up in prime locations.', img: 'https://images.unsplash.com/photo-1582268611958-ebfd161ef9cf?w=800&q=80&auto=format&fit=crop' },

@@ -1,115 +1,90 @@
 <template>
-  <div class="min-h-screen bg-[#0d1120] flex items-center justify-center p-4 relative overflow-hidden">
-    
-    <!-- Background Accents -->
-    <div class="absolute inset-0 z-0 opacity-15">
-      <img
-        src="https://images.unsplash.com/photo-1509391365360-2e959784a276?w=1600&q=80&auto=format&fit=crop"
-        alt="IKEBEST Background"
-        class="w-full h-full object-cover"
-      />
-    </div>
-    <div class="absolute -top-32 -right-32 w-96 h-96 bg-[#FAC030]/10 rounded-full blur-3xl pointer-events-none"></div>
-    <div class="absolute -bottom-32 -left-32 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none"></div>
-
-    <!-- Login Card -->
-    <div class="relative z-10 w-full max-w-md bg-[#161B30] border border-white/10 rounded-3xl p-8 sm:p-10 shadow-2xl backdrop-blur-md">
-      
-      <!-- Brand Logo & Header -->
-      <div class="text-center mb-8">
-        <RouterLink to="/" class="inline-block mb-4">
+  <div class="min-h-screen bg-[#0b0f1a] flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-[380px] bg-[#111626] border border-white/10 rounded-2xl p-8 shadow-2xl">
+      <!-- Minimal Brand & Heading -->
+      <div class="mb-7">
+        <RouterLink to="/" class="inline-block mb-5">
           <img
             src="https://res.cloudinary.com/dtetfimeq/image/upload/v1778246625/ikebest-logo_cgx4cg.png"
-            alt="IKEBEST Group"
-            class="h-14 w-auto mx-auto bg-white/10 p-2 rounded-2xl"
+            alt="IKEBEST"
+            class="h-8 w-auto bg-white/95 px-2 py-1 rounded-lg"
           />
         </RouterLink>
-        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAC030]/15 text-[#FAC030] text-xs font-bold uppercase tracking-wider mb-2">
-          <span class="material-symbols-outlined text-[15px]">lock</span>
-          <span>Restricted Portal</span>
-        </div>
-        <h1 class="text-2xl font-extrabold text-white" style="font-family: 'Montserrat', sans-serif;">
-          Operations Portal Sign In
+        <h1 class="text-xl font-bold text-white tracking-tight" style="font-family: 'Montserrat', sans-serif;">
+          Operations sign in
         </h1>
-        <p class="text-xs sm:text-sm text-gray-400 mt-1">
-          Authorized Master Admin &amp; Field Engineers only.
+        <p class="text-xs text-gray-400 mt-1">
+          Master Admin &amp; Field Engineers
         </p>
       </div>
 
       <!-- Error Alert -->
-      <div v-if="errorMessage" class="mb-6 p-4 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs flex items-start gap-2.5">
-        <span class="material-symbols-outlined text-base mt-0.5 shrink-0 text-red-400">error</span>
-        <span>{{ errorMessage }}</span>
+      <div
+        v-if="errorMessage"
+        class="mb-5 px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/25 text-red-300 text-xs font-medium"
+      >
+        {{ errorMessage }}
       </div>
 
-      <!-- Login Form -->
-      <form @submit.prevent="handleLogin" class="space-y-5">
-        
-        <!-- Email / Engineer ID -->
+      <!-- Minimal Form -->
+      <form @submit.prevent="handleLogin" class="space-y-4">
         <div>
-          <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider mb-2">
-            Email Address or Engineer ID
-          </label>
-          <div class="relative">
-            <span class="material-symbols-outlined absolute left-3.5 top-3 text-gray-400 text-lg">badge</span>
-            <input
-              v-model="email"
-              type="text"
-              required
-              placeholder="e.g. admin@ikebest.com or ENG-2026-001"
-              class="w-full bg-[#0d1120] text-white placeholder-gray-500 pl-11 pr-4 py-3 rounded-xl border border-white/15 focus:border-[#FAC030] focus:ring-1 focus:ring-[#FAC030] outline-none text-sm transition-all"
-            />
-          </div>
+          <label class="block text-xs font-medium text-gray-300 mb-1.5">Email or Engineer ID</label>
+          <input
+            v-model="email"
+            type="text"
+            required
+            autocomplete="username"
+            placeholder="admin@ikebest.com or ENG-2026-001"
+            class="w-full bg-[#0b0f1a] text-white placeholder-gray-500 px-3.5 py-2.5 rounded-xl border border-white/10 focus:border-[#FAC030] focus:ring-2 focus:ring-[#FAC030]/15 outline-none text-sm transition-all"
+          />
         </div>
 
-        <!-- Password -->
         <div>
-          <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider mb-2">
-            Password
-          </label>
+          <label class="block text-xs font-medium text-gray-300 mb-1.5">Password</label>
           <div class="relative">
-            <span class="material-symbols-outlined absolute left-3.5 top-3 text-gray-400 text-lg">key</span>
             <input
               v-model="password"
               :type="showPassword ? 'text' : 'password'"
               required
-              placeholder="••••••••••••"
-              class="w-full bg-[#0d1120] text-white placeholder-gray-500 pl-11 pr-11 py-3 rounded-xl border border-white/15 focus:border-[#FAC030] focus:ring-1 focus:ring-[#FAC030] outline-none text-sm transition-all"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              class="w-full bg-[#0b0f1a] text-white placeholder-gray-500 pl-3.5 pr-10 py-2.5 rounded-xl border border-white/10 focus:border-[#FAC030] focus:ring-2 focus:ring-[#FAC030]/15 outline-none text-sm transition-all"
             />
             <button
               type="button"
               @click="showPassword = !showPassword"
-              class="absolute right-3.5 top-3 text-gray-400 hover:text-white transition-colors"
+              class="absolute right-3 top-2.5 text-gray-500 hover:text-gray-200 transition-colors cursor-pointer"
               tabindex="-1"
             >
-              <span class="material-symbols-outlined text-lg">{{ showPassword ? 'visibility_off' : 'visibility' }}</span>
+              <span class="material-symbols-outlined text-[18px]">
+                {{ showPassword ? 'visibility_off' : 'visibility' }}
+              </span>
             </button>
           </div>
         </div>
 
-        <!-- Submit Button -->
         <button
           type="submit"
           :disabled="loading"
-          class="w-full py-3.5 px-4 rounded-xl bg-[#FAC030] hover:bg-yellow-300 text-[#161B30] font-bold text-sm transition-all shadow-lg active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer mt-6"
+          class="w-full py-3 px-4 rounded-xl bg-[#FAC030] hover:bg-yellow-300 text-[#161B30] font-bold text-sm transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 mt-2"
         >
-          <span v-if="loading" class="material-symbols-outlined animate-spin text-lg">progress_activity</span>
-          <span v-else class="material-symbols-outlined text-lg">login</span>
-          <span>{{ loading ? 'Verifying Credentials...' : 'Sign In to Operations Portal' }}</span>
+          <span v-if="loading" class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
+          <span>{{ loading ? 'Signing in...' : 'Sign in' }}</span>
         </button>
-
       </form>
 
-      <!-- Return to Home -->
-      <div class="mt-8 pt-6 border-t border-white/10 text-center">
-        <RouterLink to="/" class="text-xs text-gray-400 hover:text-white transition-colors flex items-center justify-center gap-1">
-          <span class="material-symbols-outlined text-sm">arrow_back</span>
-          <span>Return to Public Website</span>
+      <!-- Subtle Back Link -->
+      <div class="mt-6 pt-5 border-t border-white/10 text-center">
+        <RouterLink
+          to="/"
+          class="text-xs text-gray-500 hover:text-gray-200 transition-colors inline-flex items-center gap-1"
+        >
+          <span class="material-symbols-outlined text-[15px]">arrow_back</span>
+          <span>Back to website</span>
         </RouterLink>
       </div>
-
     </div>
-
   </div>
 </template>
 
@@ -134,10 +109,10 @@ async function handleLogin() {
     if (result.success) {
       router.push('/admin')
     } else {
-      errorMessage.value = result.error || 'Invalid admin credentials.'
+      errorMessage.value = result.error || 'Invalid credentials.'
     }
-  } catch (err) {
-    errorMessage.value = 'An error occurred during authentication. Please try again.'
+  } catch {
+    errorMessage.value = 'Unable to sign in right now. Please try again.'
   } finally {
     loading.value = false
   }

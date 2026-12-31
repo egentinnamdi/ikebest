@@ -154,6 +154,52 @@ function buildDefaultPlots() {
   }))
 }
 
+function mergeLocalClientAccounts(existingClients = []) {
+  const byKey = new Map()
+
+  const addSafeClient = (c, overwrite = false) => {
+    if (!c || (!c.id && !c.email)) return
+    const cleanEmail = (c.email || '').toLowerCase().trim()
+    const key = cleanEmail || String(c.id)
+    const sanitized = {
+      id: c.id || key,
+      clientCode: c.clientCode || '',
+      fullName: c.fullName || 'Registered Buyer',
+      phone: c.phone || '',
+      email: cleanEmail,
+      address: c.address || '',
+      createdAt: c.createdAt || new Date().toISOString()
+    }
+    if (!byKey.has(key) || overwrite) {
+      byKey.set(key, sanitized)
+    }
+  }
+
+  // Prefer Supabase / existing store records first (real UUIDs take precedence)
+  if (Array.isArray(existingClients)) {
+    existingClients.forEach(c => addSafeClient(c, true))
+  }
+
+  // Merge local fallback registrations (never copy password field)
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem('ikebest_client_accounts_v1')
+      const localAccounts = raw ? JSON.parse(raw) : []
+      if (Array.isArray(localAccounts)) {
+        localAccounts.forEach(acc => addSafeClient(acc, false))
+      }
+    } catch {
+      // ignore malformed storage
+    }
+  }
+
+  return Array.from(byKey.values()).sort((a, b) => {
+    const ta = new Date(a.createdAt || 0).getTime()
+    const tb = new Date(b.createdAt || 0).getTime()
+    return tb - ta
+  })
+}
+
 function loadEstateCache() {
   const basePlots = buildDefaultPlots()
   if (typeof window === 'undefined') {
@@ -161,7 +207,14 @@ function loadEstateCache() {
   }
   try {
     const raw = localStorage.getItem(ESTATE_STORAGE_KEY)
-    if (!raw) return { plots: basePlots, interests: [], updates: [], clients: [] }
+    if (!raw) {
+      return {
+        plots: basePlots,
+        interests: [],
+        updates: [],
+        clients: mergeLocalClientAccounts([])
+      }
+    }
     const parsed = JSON.parse(raw)
     const savedById = new Map((parsed.plots || []).map(p => [p.id, p]))
     const mergedPlots = basePlots.map(bp => {
@@ -187,11 +240,11 @@ function loadEstateCache() {
       plots: mergedPlots,
       interests: Array.isArray(parsed.interests) ? parsed.interests : [],
       updates: Array.isArray(parsed.updates) ? parsed.updates : [],
-      clients: Array.isArray(parsed.clients) ? parsed.clients : []
+      clients: mergeLocalClientAccounts(Array.isArray(parsed.clients) ? parsed.clients : [])
     }
   } catch (err) {
     console.warn('Estate cache read error:', err)
-    return { plots: basePlots, interests: [], updates: [], clients: [] }
+    return { plots: basePlots, interests: [], updates: [], clients: mergeLocalClientAccounts([]) }
   }
 }
 
@@ -340,9 +393,9 @@ export async function syncEstateWithSupabase() {
         address: c.address || '',
         createdAt: c.created_at
       }))
-      if (mapped.length > 0) {
-        estateStore.clients = mapped
-      }
+      estateStore.clients = mergeLocalClientAccounts(mapped)
+    } else {
+      estateStore.clients = mergeLocalClientAccounts(estateStore.clients)
     }
 
     // 3. Fetch plot interests
@@ -405,10 +458,22 @@ let realtimeStarted = false
 export function initEstateRealtime() {
   if (realtimeStarted || typeof window === 'undefined') return
   realtimeStarted = true
+
+  // Immediately reflect direct client portal registrations in Super Admin directory
+  window.addEventListener('ikebest-client-registered', (event) => {
+    const detail = event?.detail
+    if (!detail) return
+    estateStore.clients = mergeLocalClientAccounts([detail, ...estateStore.clients])
+    persistEstateCache()
+  })
+
   try {
     supabase
       .channel('ikebest-solar-city-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'estate_plots' }, () => {
+        syncEstateWithSupabase()
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'client_profiles' }, () => {
         syncEstateWithSupabase()
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'plot_interests' }, () => {
@@ -811,6 +876,19 @@ export function createPlotWhatsAppLink(plot, client = null, intent = 'reservatio
       : `I am interested in reserving ${plot.plotNumber}`
   const msg = `Hello IKEBEST Real Estate Desk,\n\n${actionText} at Solar City Estate, Okpanam.\n\n• Plot: ${plot.plotNumber} (${plot.blockZone} Zone)\n• Size: ${plot.areaSqm} sq.m (${plot.dimensions})\n• Listed Price: ${priceStr}${clientTag}\n\nPlease share the latest availability & allocation details.`
   return `https://wa.me/${num}?text=${encodeURIComponent(msg)}`
+}
+
+export function createBuyerWhatsAppLink(client) {
+  const digits = String(client?.phone || '').replace(/\D/g, '')
+  if (!digits) return ''
+  let normalized = digits
+  if (normalized.startsWith('0') && normalized.length === 11) {
+    normalized = `234${normalized.slice(1)}`
+  }
+  const name = client?.fullName || 'Valued Client'
+  const codeTag = client?.clientCode ? ` (${client.clientCode})` : ''
+  const msg = `Hello ${name}${codeTag},\n\nThank you for registering on the IKEBEST Solar City Estate Buyer Portal. How can our Real Estate Desk assist you with plot availability, inspection booking, or allocation details today?`
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(msg)}`
 }
 
 // Initialize background sync on import

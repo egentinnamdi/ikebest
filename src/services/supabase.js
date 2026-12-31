@@ -312,6 +312,21 @@ export async function clientRegister({ fullName, email, phone, password, address
 
   sessionStorage.setItem(CLIENT_SESSION_KEY, JSON.stringify(sessionData))
   localStorage.setItem(CLIENT_SESSION_KEY, JSON.stringify(sessionData))
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('ikebest-client-registered', {
+      detail: {
+        id: userId,
+        clientCode,
+        fullName: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
+        address,
+        createdAt: accountRecord.createdAt
+      }
+    }))
+  }
+
   return { success: true, user: sessionData }
 }
 

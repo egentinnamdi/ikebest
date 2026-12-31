@@ -61,7 +61,7 @@
     </div>
 
     <!-- Estate KPI Strip -->
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
       <div class="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm">
         <div class="text-[10px] font-bold uppercase text-gray-400">Available</div>
         <div class="text-2xl font-extrabold text-emerald-600 mt-0.5">{{ metrics.available }}</div>
@@ -92,6 +92,17 @@
           <span v-if="pendingInquiriesCount > 0" class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span>
         </div>
         <div class="text-2xl font-extrabold text-[#161B30] mt-0.5">{{ estateStore.interests.length }}</div>
+      </button>
+      <button
+        type="button"
+        @click="subView = 'buyers'"
+        class="text-left bg-indigo-50 hover:bg-indigo-100/80 p-4 rounded-2xl border border-indigo-200 shadow-sm transition-all cursor-pointer"
+      >
+        <div class="text-[10px] font-extrabold uppercase text-indigo-800 flex items-center justify-between">
+          <span>Portal Buyers</span>
+          <span class="material-symbols-outlined text-[14px] text-indigo-600">group</span>
+        </div>
+        <div class="text-2xl font-extrabold text-[#161B30] mt-0.5">{{ estateStore.clients.length }}</div>
       </button>
     </div>
 
@@ -128,6 +139,21 @@
           class="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-extrabold"
         >
           {{ pendingInquiriesCount }}
+        </span>
+      </button>
+      <button
+        type="button"
+        @click="subView = 'buyers'"
+        class="px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer"
+        :class="subView === 'buyers' ? 'bg-[#161B30] text-[#FAC030]' : 'text-gray-600 hover:bg-gray-100'"
+      >
+        <span class="material-symbols-outlined text-[16px]">group</span>
+        <span>Registered Buyers</span>
+        <span
+          class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold"
+          :class="subView === 'buyers' ? 'bg-[#FAC030]/20 text-[#FAC030]' : 'bg-indigo-100 text-indigo-700'"
+        >
+          {{ estateStore.clients.length }}
         </span>
       </button>
     </div>
@@ -607,6 +633,313 @@
     </div>
 
     <!-- ========================================================================= -->
+    <!-- SUB-VIEW 4: REGISTERED CUSTOMER PORTAL BUYERS DIRECTORY                   -->
+    <!-- ========================================================================= -->
+    <div v-if="subView === 'buyers'" class="bg-white rounded-3xl border border-gray-200 shadow-lg overflow-hidden">
+      <!-- Directory Header & Search -->
+      <div class="p-4 sm:p-5 border-b border-gray-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-extrabold text-[#161B30]" style="font-family: 'Montserrat', sans-serif;">
+            Registered Portal Buyers ({{ estateStore.clients.length }})
+          </h3>
+          <p class="text-xs text-gray-500 mt-0.5">
+            Every customer who created a Solar City Buyer Portal account — including sign-ups before selecting a plot.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Filter Pills -->
+          <div class="inline-flex bg-gray-100 p-1 rounded-xl text-[11px] font-bold">
+            <button
+              type="button"
+              @click="buyerFilter = 'all'"
+              class="px-2.5 py-1 rounded-lg transition-all cursor-pointer"
+              :class="buyerFilter === 'all' ? 'bg-white text-[#161B30] shadow-sm' : 'text-gray-500 hover:text-gray-800'"
+            >
+              All ({{ estateStore.clients.length }})
+            </button>
+            <button
+              type="button"
+              @click="buyerFilter = 'active'"
+              class="px-2.5 py-1 rounded-lg transition-all cursor-pointer"
+              :class="buyerFilter === 'active' ? 'bg-white text-[#161B30] shadow-sm' : 'text-gray-500 hover:text-gray-800'"
+            >
+              With Plots ({{ buyersWithPlotsCount }})
+            </button>
+            <button
+              type="button"
+              @click="buyerFilter = 'unassigned'"
+              class="px-2.5 py-1 rounded-lg transition-all cursor-pointer"
+              :class="buyerFilter === 'unassigned' ? 'bg-white text-[#161B30] shadow-sm' : 'text-gray-500 hover:text-gray-800'"
+            >
+              No Plot Yet ({{ estateStore.clients.length - buyersWithPlotsCount }})
+            </button>
+          </div>
+
+          <!-- Search Box -->
+          <div class="relative">
+            <span class="material-symbols-outlined text-gray-400 text-[16px] absolute left-3 top-1/2 -translate-y-1/2">search</span>
+            <input
+              v-model="buyerSearch"
+              type="text"
+              placeholder="Search name, email, phone, ID..."
+              class="pl-8 pr-3 py-2 rounded-xl border border-gray-300 text-xs focus:border-[#161B30] outline-none w-56 sm:w-64"
+            />
+          </div>
+
+          <!-- Refresh -->
+          <button
+            type="button"
+            @click="refreshBuyers"
+            :disabled="refreshingBuyers"
+            class="px-3 py-2 rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            title="Sync latest registrations from Supabase"
+          >
+            <span class="material-symbols-outlined text-[15px]" :class="{ 'animate-spin': refreshingBuyers }">sync</span>
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div v-if="filteredBuyers.length === 0" class="p-12 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto mb-3">
+          <span class="material-symbols-outlined text-2xl">person_search</span>
+        </div>
+        <h4 class="text-sm font-extrabold text-[#161B30]">
+          {{ estateStore.clients.length === 0 ? 'No Registered Buyers Yet' : 'No Matching Buyers Found' }}
+        </h4>
+        <p class="text-xs text-gray-500 max-w-md mx-auto mt-1">
+          {{
+            estateStore.clients.length === 0
+              ? 'Whenever someone signs up at /client-portal/login or from the Solar City map, their profile will appear here automatically.'
+              : 'Try clearing your search query or switching the filter tab above.'
+          }}
+        </p>
+      </div>
+
+      <!-- Buyers Table -->
+      <div v-else class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-gray-50 text-[10px] font-extrabold uppercase tracking-wider text-gray-500 border-b border-gray-100">
+              <th class="px-5 py-3">Buyer</th>
+              <th class="px-4 py-3">Contact</th>
+              <th class="px-4 py-3">Tracked &amp; Assigned Plots</th>
+              <th class="px-4 py-3">Registered</th>
+              <th class="px-5 py-3 text-right">Quick Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100 text-xs">
+            <tr v-for="entry in filteredBuyers" :key="entry.client.id" class="hover:bg-gray-50/80 transition-colors">
+              <!-- Buyer Identity -->
+              <td class="px-5 py-3.5 align-top">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-[#161B30] text-[#FAC030] font-extrabold text-sm flex items-center justify-center shrink-0">
+                    {{ (entry.client.fullName || 'B').charAt(0).toUpperCase() }}
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-[#161B30] truncate">{{ entry.client.fullName }}</div>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                      <span v-if="entry.client.clientCode" class="font-mono text-[10px] font-bold bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded">
+                        {{ entry.client.clientCode }}
+                      </span>
+                      <span
+                        v-if="String(entry.client.id).startsWith('local-')"
+                        class="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200"
+                        title="Saved on this device (local fallback)"
+                      >
+                        Local
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Contact Info -->
+              <td class="px-4 py-3.5 align-top">
+                <div class="space-y-1">
+                  <a
+                    v-if="entry.client.email"
+                    :href="`mailto:${entry.client.email}`"
+                    class="text-gray-700 hover:text-[#161B30] font-medium flex items-center gap-1.5"
+                  >
+                    <span class="material-symbols-outlined text-[14px] text-gray-400">mail</span>
+                    <span class="truncate max-w-[200px]">{{ entry.client.email }}</span>
+                  </a>
+                  <a
+                    v-if="entry.client.phone"
+                    :href="`tel:${entry.client.phone}`"
+                    class="text-gray-700 hover:text-[#161B30] font-mono font-semibold flex items-center gap-1.5"
+                  >
+                    <span class="material-symbols-outlined text-[14px] text-gray-400">call</span>
+                    <span>{{ entry.client.phone }}</span>
+                  </a>
+                  <div v-if="entry.client.address" class="text-[11px] text-gray-400 flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[13px]">location_on</span>
+                    <span class="truncate max-w-[210px]">{{ entry.client.address }}</span>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Tracked & Assigned Plots -->
+              <td class="px-4 py-3.5 align-top">
+                <div v-if="entry.trackedPlots.length > 0" class="flex flex-wrap gap-1.5 max-w-xs">
+                  <button
+                    v-for="tp in entry.trackedPlots"
+                    :key="tp.plot.id"
+                    type="button"
+                    @click="jumpToPlotById(tp.plot.id)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all hover:opacity-85 cursor-pointer"
+                    :class="getPlotVisualStyle(tp.plot).badgeClass"
+                    :title="`Click to edit ${tp.plot.plotNumber} on the map`"
+                  >
+                    <span>{{ tp.plot.plotNumber }}</span>
+                    <span
+                      v-if="tp.isAssignedOwner"
+                      class="px-1 py-0.2 rounded bg-black/10 text-[9px] uppercase font-extrabold"
+                    >
+                      Assigned
+                    </span>
+                    <span
+                      v-else-if="tp.interest?.requestStatus"
+                      class="px-1 py-0.2 rounded bg-black/10 text-[9px] uppercase font-bold"
+                    >
+                      {{ tp.interest.requestStatus }}
+                    </span>
+                  </button>
+                </div>
+                <span v-else class="inline-flex items-center gap-1 text-[11px] text-gray-400 bg-gray-100 px-2.5 py-1 rounded-lg font-medium">
+                  <span class="material-symbols-outlined text-[13px]">hourglass_empty</span>
+                  No plot selected yet
+                </span>
+              </td>
+
+              <!-- Registration Date -->
+              <td class="px-4 py-3.5 align-top whitespace-nowrap text-gray-500 font-mono text-[11px]">
+                {{ formatDate(entry.client.createdAt) }}
+              </td>
+
+              <!-- Actions -->
+              <td class="px-5 py-3.5 align-top">
+                <div class="flex items-center justify-end gap-1.5 flex-wrap">
+                  <a
+                    v-if="entry.client.phone"
+                    :href="createBuyerWhatsAppLink(entry.client)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+                    title="Message buyer on WhatsApp"
+                  >
+                    <span class="material-symbols-outlined text-[14px]">chat</span>
+                    <span>WhatsApp</span>
+                  </a>
+                  <a
+                    v-if="entry.client.phone"
+                    :href="`tel:${entry.client.phone}`"
+                    class="px-2.5 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+                    title="Call buyer"
+                  >
+                    <span class="material-symbols-outlined text-[14px]">call</span>
+                    <span>Call</span>
+                  </a>
+                  <button
+                    type="button"
+                    @click="openQuickAssign(entry.client)"
+                    class="px-2.5 py-1.5 rounded-lg bg-[#161B30] hover:bg-[#232b4a] text-[#FAC030] text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <span class="material-symbols-outlined text-[14px]">add_location_alt</span>
+                    <span>Assign Plot</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- QUICK ASSIGN PLOT TO BUYER MODAL                                          -->
+    <!-- ========================================================================= -->
+    <div
+      v-if="assignTargetBuyer"
+      class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+      @click.self="assignTargetBuyer = null"
+    >
+      <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-200 space-y-4">
+        <div class="flex items-start justify-between gap-2 pb-3 border-b border-gray-100">
+          <div>
+            <h3 class="text-base font-extrabold text-[#161B30]">Assign Plot to Buyer</h3>
+            <p class="text-xs text-gray-500 mt-0.5">
+              {{ assignTargetBuyer.fullName }}
+              <span v-if="assignTargetBuyer.clientCode" class="font-mono text-gray-400">({{ assignTargetBuyer.clientCode }})</span>
+            </p>
+          </div>
+          <button type="button" @click="assignTargetBuyer = null" class="text-gray-400 hover:text-gray-700 cursor-pointer">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <form @submit.prevent="handleQuickAssignSubmit" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Select Plot *</label>
+            <select
+              v-model="quickAssignForm.plotId"
+              required
+              class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-xs font-bold bg-white outline-none focus:border-[#161B30]"
+            >
+              <option value="" disabled>-- Choose a Solar City plot --</option>
+              <option v-for="p in assignablePlots" :key="p.id" :value="p.id">
+                {{ p.plotNumber }} ({{ p.blockZone }} · {{ p.areaSqm }} m² · {{ getPlotVisualStyle(p).label }})
+              </option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Set Plot Status *</label>
+            <select
+              v-model="quickAssignForm.status"
+              class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-xs font-bold bg-white outline-none focus:border-[#161B30]"
+            >
+              <option value="reserved">Reserved (Amber)</option>
+              <option value="installment">Installment Plan (Blue)</option>
+              <option value="sold">Sold / Allocated (Rose)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Initial Amount Paid (₦ NGN — optional)</label>
+            <input
+              v-model.number="quickAssignForm.amountPaidNgn"
+              type="number"
+              min="0"
+              step="100000"
+              placeholder="e.g. 5000000"
+              class="w-full px-3 py-2.5 rounded-xl border border-gray-300 text-xs font-mono font-bold outline-none focus:border-[#161B30]"
+            />
+          </div>
+
+          <div class="flex justify-end gap-2 pt-3">
+            <button
+              type="button"
+              @click="assignTargetBuyer = null"
+              class="px-4 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              class="px-5 py-2 rounded-xl bg-[#FAC030] hover:bg-yellow-300 text-[#161B30] text-xs font-extrabold cursor-pointer"
+            >
+              Confirm Assignment
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
     <!-- BULK ZONE PRICING & STATUS MODAL                                          -->
     <!-- ========================================================================= -->
     <div
@@ -699,6 +1032,9 @@ import {
   PLOT_STATUS_CONFIG,
   getPlotVisualStyle,
   formatPlotPrice,
+  getClientTrackedPlots,
+  createBuyerWhatsAppLink,
+  syncEstateWithSupabase,
   adminUpdatePlot,
   adminBulkUpdatePlots,
   adminPostPlotUpdate,
@@ -716,6 +1052,16 @@ const toast = reactive({ message: '', type: 'success' })
 const tableSearch = ref('')
 const tableZone = ref('all')
 const tableStatus = ref('all')
+
+const buyerSearch = ref('')
+const buyerFilter = ref('all')
+const refreshingBuyers = ref(false)
+const assignTargetBuyer = ref(null)
+const quickAssignForm = reactive({
+  plotId: '',
+  status: 'reserved',
+  amountPaidNgn: 0
+})
 
 const editableStatuses = [
   PLOT_STATUS_CONFIG.available,
@@ -779,6 +1125,42 @@ const metrics = computed(() => {
 
 const pendingInquiriesCount = computed(() =>
   estateStore.interests.filter(i => i.requestStatus === 'pending').length
+)
+
+const buyersWithPlots = computed(() =>
+  estateStore.clients.map(client => ({
+    client,
+    trackedPlots: getClientTrackedPlots(client.id)
+  }))
+)
+
+const buyersWithPlotsCount = computed(() =>
+  buyersWithPlots.value.filter(entry => entry.trackedPlots.length > 0).length
+)
+
+const filteredBuyers = computed(() => {
+  const q = buyerSearch.value.trim().toLowerCase()
+  return buyersWithPlots.value.filter(({ client, trackedPlots }) => {
+    if (buyerFilter.value === 'active' && trackedPlots.length === 0) return false
+    if (buyerFilter.value === 'unassigned' && trackedPlots.length > 0) return false
+    if (q) {
+      const matchClient =
+        (client.fullName || '').toLowerCase().includes(q) ||
+        (client.email || '').toLowerCase().includes(q) ||
+        (client.phone || '').toLowerCase().includes(q) ||
+        (client.clientCode || '').toLowerCase().includes(q) ||
+        (client.address || '').toLowerCase().includes(q)
+      const matchPlot = trackedPlots.some(tp =>
+        (tp.plot.plotNumber || '').toLowerCase().includes(q)
+      )
+      return matchClient || matchPlot
+    }
+    return true
+  })
+})
+
+const assignablePlots = computed(() =>
+  estateStore.plots.filter(p => p.category !== 'amenity' && p.category !== 'green_zone')
 )
 
 const filteredTablePlots = computed(() => {
@@ -920,6 +1302,44 @@ async function handleBulkSubmit() {
   const res = await adminBulkUpdatePlots(targetIds, patch)
   showBulkModal.value = false
   showToast(`Bulk updated ${res.count} plots in the ${bulkForm.zone} zone!`)
+}
+
+async function refreshBuyers() {
+  refreshingBuyers.value = true
+  try {
+    await syncEstateWithSupabase()
+    showToast(`Synced ${estateStore.clients.length} registered portal buyers.`)
+  } finally {
+    refreshingBuyers.value = false
+  }
+}
+
+function openQuickAssign(client) {
+  assignTargetBuyer.value = client
+  quickAssignForm.plotId = ''
+  quickAssignForm.status = 'reserved'
+  quickAssignForm.amountPaidNgn = 0
+}
+
+async function handleQuickAssignSubmit() {
+  if (!assignTargetBuyer.value || !quickAssignForm.plotId) return
+  const buyer = assignTargetBuyer.value
+  const plot = estateStore.plots.find(p => p.id === quickAssignForm.plotId)
+  if (!plot) return
+
+  const res = await adminUpdatePlot(plot.id, {
+    status: quickAssignForm.status,
+    assignedClientId: buyer.id,
+    assignedClientName: buyer.fullName,
+    amountPaidNgn: Number(quickAssignForm.amountPaidNgn) || plot.amountPaidNgn || 0
+  })
+
+  if (res.success) {
+    assignTargetBuyer.value = null
+    showToast(`Assigned ${plot.plotNumber} to ${buyer.fullName} — Buyer Portal updated live!`)
+  } else {
+    showToast(res.error || 'Could not assign plot.', 'error')
+  }
 }
 
 async function handleSeedSupabase() {

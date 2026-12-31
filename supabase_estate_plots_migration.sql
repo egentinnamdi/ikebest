@@ -192,7 +192,7 @@ DO $$
 DECLARE
   tbl TEXT;
 BEGIN
-  FOREACH tbl IN ARRAY ARRAY['estate_plots', 'plot_interests', 'plot_updates']
+  FOREACH tbl IN ARRAY ARRAY['estate_plots', 'client_profiles', 'plot_interests', 'plot_updates']
   LOOP
     IF NOT EXISTS (
       SELECT 1 FROM pg_publication_tables
